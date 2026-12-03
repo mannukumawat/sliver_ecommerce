@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  Bell, Camera, Gift, Heart, LifeBuoy, Lock, LogOut, MapPin,
-  Package, Pencil, Plus, Repeat, ShoppingBag, Star, Trash2, User, Wallet, X
+  AlertTriangle, Bell, Camera, Check, Gift, Heart, LifeBuoy, Lock, LogOut, MapPin,
+  Package, Pencil, Plus, Repeat, ShoppingBag, Star, Trash2, User, Users, Wallet, X
 } from 'lucide-react'
 import AddressForm, { emptyAddress } from '../components/AddressForm/AddressForm'
 import { useAuth } from '../context/AuthContext'
@@ -27,15 +27,39 @@ const DUMMY_REFERRAL = 'AURAVE-ARVIND'
 
 const TABS = [
   { id: 'profile',       label: 'Profile',       icon: User },
-  { id: 'orders',        label: 'Orders',         icon: Package },
-  { id: 'returns',       label: 'Returns & Exchange', icon: Repeat },
-  { id: 'addresses',     label: 'Addresses',      icon: MapPin },
-  { id: 'wishlist',      label: 'Wishlist',        icon: Heart },
+  { id: 'orders',        label: 'Orders',         icon: Package, countKey: 'orders' },
+  { id: 'returns',       label: 'Returns & Exchange', icon: Repeat, countKey: 'returns' },
+  { id: 'addresses',     label: 'Addresses',      icon: MapPin, countKey: 'addresses' },
+  { id: 'wishlist',      label: 'Wishlist',        icon: Heart, countKey: 'wishlist' },
   { id: 'reviews',       label: 'My Reviews',     icon: Star },
   { id: 'rewards',       label: 'Rewards',        icon: Gift },
   { id: 'notifications', label: 'Notifications',  icon: Bell },
   { id: 'security',      label: 'Security',       icon: Lock },
 ]
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
+// Stored profile dates are date-input values (YYYY-MM-DD): render them as
+// "14 March 1998" / "22 November" without timezone shifting.
+function parseDateParts(iso) {
+  if (!iso) return null
+  const [y, m, d] = String(iso).split('-').map(Number)
+  if (!y || !m || !d) {
+    const dt = new Date(iso)
+    return isNaN(dt) ? null : { y: dt.getFullYear(), m: dt.getMonth() + 1, d: dt.getDate() }
+  }
+  return { y, m, d }
+}
+
+const formatLongDate = (iso) => {
+  const p = parseDateParts(iso)
+  return p ? `${p.d} ${MONTHS[p.m - 1]} ${p.y}` : null
+}
+
+const formatDayMonth = (iso) => {
+  const p = parseDateParts(iso)
+  return p ? `${p.d} ${MONTHS[p.m - 1]}` : null
+}
 
 function Stars({ n }) {
   return (
@@ -48,7 +72,7 @@ function Stars({ n }) {
 }
 
 export default function AccountPage() {
-  const { user, isLoggedIn, logout, updateProfile, changePassword, updatePhoto, removePhoto } = useAuth()
+  const { user, isLoggedIn, logout, updateProfile, changePassword, updatePhoto, removePhoto, deleteAccount } = useAuth()
   const { addresses, saveAddress, removeAddress, setDefault } = useAddresses()
   const { orders } = useOrders()
   const { count: wishCount } = useWishlist()
@@ -57,6 +81,7 @@ export default function AccountPage() {
 
   const [tab, setTab]           = useState('profile')
   const [editing, setEditing]   = useState(null)
+  const [editingProfile, setEditingProfile] = useState(false)
 
   /* profile */
   const [name, setName]         = useState(user?.name || '')
@@ -82,8 +107,35 @@ export default function AccountPage() {
   const myOrders = orders.filter(o => o.userEmail === user.email || o.email === user.email)
   const myReturns = myOrders.filter(o => o.returnRequest || o.exchangeRequest)
   const initials = user.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
+  const counts = { orders: myOrders.length, returns: myReturns.length, addresses: addresses.length, wishlist: wishCount }
 
   const handleLogout   = () => { logout(); navigate('/') }
+
+  const syncProfileForm = () => {
+    setName(user.name || '')
+    setPhone(user.phone || '')
+    setDob(user.dob || '')
+    setGender(user.gender || '')
+    setAnniversary(user.anniversary || '')
+    setNameSaved(false)
+  }
+
+  const openEditProfile = () => {
+    syncProfileForm()
+    setTab('profile')
+    setEditingProfile(true)
+  }
+
+  const cancelEditProfile = () => {
+    syncProfileForm()
+    setEditingProfile(false)
+  }
+
+  const handleDeleteAccount = () => {
+    if (!window.confirm('Are you sure you want to delete your account? This permanently removes your profile, addresses and order history.')) return
+    deleteAccount()
+    navigate('/')
+  }
 
   const handlePhotoChange = (e) => {
     const file = e.target.files?.[0]
@@ -98,7 +150,7 @@ export default function AccountPage() {
     e.preventDefault()
     updateProfile({ name, phone, dob, gender, anniversary })
     setNameSaved(true)
-    setTimeout(() => setNameSaved(false), 2500)
+    setTimeout(() => { setNameSaved(false); setEditingProfile(false) }, 1500)
   }
 
   const savePassword = (e) => {
@@ -124,9 +176,9 @@ export default function AccountPage() {
 
   return (
     <div className="ap">
-      {/* ── Page header ── */}
-      <div className="ap__hero">
-        <div className="ap__hero-inner container">
+      <div className="container">
+        {/* ── Profile header band ── */}
+        <div className="ap__band">
           <div className="ap__avatar-wrap">
             <div className="ap__avatar">
               {user.photo
@@ -142,17 +194,21 @@ export default function AccountPage() {
             <input ref={photoRef} type="file" accept="image/*"
               className="ap__avatar-input" onChange={handlePhotoChange} />
           </div>
-          <div className="ap__hero-info">
-            <h1 className="ap__hero-name">Hello, {user.name}</h1>
-            <p className="ap__hero-email">{user.email}</p>
+          <div className="ap__band-info">
+            <h1 className="ap__band-name">{user.name}</h1>
+            <p className="ap__band-meta">{user.email}{user.phone ? ` · ${user.phone}` : ''}</p>
+            <span className="ap__band-badge">AURAVÉ Member</span>
           </div>
-          <button className="ap__logout-btn" onClick={handleLogout}>
-            <LogOut size={15} /> Sign out
-          </button>
+          <div className="ap__band-actions">
+            <button type="button" className="ap__btn ap__btn--royal ap__btn--band" onClick={openEditProfile}>
+              <Pencil size={15} /> Edit Profile
+            </button>
+            <button type="button" className="ap__btn ap__btn--outline ap__btn--band" onClick={handleLogout}>
+              <LogOut size={15} /> Sign out
+            </button>
+          </div>
         </div>
-      </div>
 
-      <div className="container">
         {/* ── Stats ── */}
         <div className="ap__stats">
           <button className="ap__stat" onClick={() => setTab('orders')}>
@@ -188,7 +244,8 @@ export default function AccountPage() {
                   <button key={t.id}
                     className={`ap__nav-item${tab === t.id ? ' is-active' : ''}`}
                     onClick={() => setTab(t.id)}>
-                    <Icon size={16} />{t.label}
+                    <Icon size={17} />{t.label}
+                    {t.countKey && <span className="ap__nav-count">{counts[t.countKey]}</span>}
                   </button>
                 )
               })}
@@ -208,10 +265,15 @@ export default function AccountPage() {
             {tab === 'profile' && (
               <>
               <div className="ap__card">
-                <div className="ap__card-head">
-                  <h2>Profile</h2>
-                  <p>Manage your personal information</p>
+                <div className="ap__card-head ap__card-head--row">
+                  <h2>Personal Information</h2>
+                  {!editingProfile && (
+                    <button type="button" className="ap__edit-btn" onClick={openEditProfile}>
+                      <Pencil size={13} /> Edit
+                    </button>
+                  )}
                 </div>
+                {editingProfile ? (
                 <form onSubmit={saveName} className="ap__form">
                   <div className="ap__form-row">
                     <div className="ap__field">
@@ -254,23 +316,56 @@ export default function AccountPage() {
                       onChange={e => setAnniversary(e.target.value)} />
                     <span className="ap__hint">Your date of birth and anniversary help us send timely gift reminders and member-only offers.</span>
                   </div>
-                  <button type="submit"
-                    className={`ap__btn ap__btn--primary${nameSaved ? ' is-saved' : ''}`}>
-                    {nameSaved ? '✓ Saved!' : 'Save changes'}
-                  </button>
+                  <div className="ap__form-actions">
+                    <button type="submit"
+                      className={`ap__btn ap__btn--primary${nameSaved ? ' is-saved' : ''}`}>
+                      {nameSaved ? <><Check size={14} /> Saved</> : 'Save changes'}
+                    </button>
+                    <button type="button" className="ap__btn ap__btn--outline" onClick={cancelEditProfile}>
+                      Cancel
+                    </button>
+                  </div>
                 </form>
+                ) : (
+                <>
+                  <div className="ap__info">
+                    <div className="ap__info-item">
+                      <span className="ap__info-label">Full Name</span>
+                      <span className="ap__info-value">{user.name}</span>
+                    </div>
+                    <div className="ap__info-item">
+                      <span className="ap__info-label">Mobile Number</span>
+                      <span className="ap__info-value">{user.phone || <span className="ap__not-added">Not added</span>}</span>
+                    </div>
+                    <div className="ap__info-item">
+                      <span className="ap__info-label">Email Address</span>
+                      <span className="ap__info-value">{user.email}<span className="ap__verified"><Check size={11} /> Verified</span></span>
+                    </div>
+                    <div className="ap__info-item">
+                      <span className="ap__info-label">Date of Birth</span>
+                      <span className="ap__info-value">{formatLongDate(user.dob) || <span className="ap__not-added">Not added</span>}</span>
+                    </div>
+                    <div className="ap__info-item">
+                      <span className="ap__info-label">Gender</span>
+                      <span className="ap__info-value">{user.gender || <span className="ap__not-added">Not added</span>}</span>
+                    </div>
+                    <div className="ap__info-item">
+                      <span className="ap__info-label">Anniversary</span>
+                      <span className="ap__info-value">{formatDayMonth(user.anniversary) || <span className="ap__not-added">Not added</span>}</span>
+                    </div>
+                  </div>
+                  <p className="ap__info-hint">Your date of birth and anniversary help us send timely gift reminders and member-only offers.</p>
+                </>
+                )}
               </div>
 
               {/* Recent orders */}
               <div className="ap__card ap__card--spaced">
                 <div className="ap__card-head ap__card-head--row">
-                  <div>
-                    <h2>Recent Orders</h2>
-                    <p>Your latest purchases</p>
-                  </div>
+                  <h2>Recent Orders</h2>
                   {myOrders.length > 0 && (
                     <button type="button" className="ap__order-link" onClick={() => setTab('orders')}>
-                      View all orders
+                      View all orders →
                     </button>
                   )}
                 </div>
@@ -283,15 +378,15 @@ export default function AccountPage() {
                         {o.items?.[0]?.image && (
                           <img className="ap__order-thumb" src={o.items[0].image} alt="" />
                         )}
-                        <div className="ap__order-meta">
-                          <span className="ap__order-id">{o.items?.[0]?.name}{o.items?.length > 1 ? ` + ${o.items.length - 1} more` : ''}</span>
-                          <span className="ap__order-sub">Order {o.id} · Placed {formatDate(o.placedAt)}</span>
+                        <div className="ap__order-main">
+                          <span className="ap__order-name">{o.items?.[0]?.name}{o.items?.length > 1 ? ` + ${o.items.length - 1} more` : ''}</span>
+                          <span className="ap__order-sub">Order #{o.id} · Placed {formatDate(o.placedAt)}{o.items?.[0]?.size ? ` · Size ${o.items[0].size}` : ''}</span>
+                        </div>
+                        <div className="ap__order-right">
+                          <span className="ap__order-price">{inr(o.total)}</span>
                           <span className={`ap__order-status ap__order-status--${String(o.status).toLowerCase()}`}>{o.status}</span>
+                          <Link to={`/account/orders/${o.id}`} className="ap__order-link">View →</Link>
                         </div>
-                        <div className="ap__order-detail">
-                          <span>{inr(o.total)}</span>
-                        </div>
-                        <Link to={`/account/orders/${o.id}`} className="ap__order-link">View →</Link>
                       </li>
                     ))}
                   </ul>
@@ -305,7 +400,7 @@ export default function AccountPage() {
                   <strong>Help Centre</strong>
                   <p>FAQs on tracking, returns, exchange, cancellation &amp; payments · hello@aurave.in · +91 98765 43210 · We reply within one business day.</p>
                 </div>
-                <Link to="/help" className="ap__btn ap__btn--primary">Visit Help Centre</Link>
+                <Link to="/help" className="ap__btn ap__btn--royal ap__btn--band">Visit Help Centre</Link>
               </div>
               </>
             )}
@@ -329,7 +424,7 @@ export default function AccountPage() {
                       <li key={o.id} className="ap__order">
                         <div className="ap__order-meta">
                           <span className="ap__order-id">#{o.id?.slice(-6).toUpperCase()}</span>
-                          <span className={`ap__order-status ap__order-status--${o.status}`}>{o.status}</span>
+                          <span className={`ap__order-status ap__order-status--${String(o.status).toLowerCase()}`}>{o.status}</span>
                         </div>
                         <div className="ap__order-detail">
                           <span>{o.items?.length} item{o.items?.length !== 1 ? 's' : ''}</span>
@@ -351,18 +446,10 @@ export default function AccountPage() {
                   <p>7-day returns and size exchanges, with free doorstep pickup</p>
                 </div>
                 <div className="ap__policy">
-                  <div>
-                    <strong>Returns</strong>
-                    <p>Return within 7 days of delivery. Pickup is free from your doorstep — you choose the pickup slot. Refunds go back to the original payment method within 3–5 business days after pickup. Items must be unworn, in their original packaging, with the AURAVÉ box and certificate.</p>
-                  </div>
-                  <div>
-                    <strong>Exchange</strong>
-                    <p>Exchange is for size only: the same design in a different size, within 7 days of delivery, with free pickup and delivery. If the size you want is out of stock, you will receive a full refund instead.</p>
-                  </div>
-                  <div>
-                    <strong>Damaged or wrong item</strong>
-                    <p>If your piece arrives damaged or is not what you ordered, you can choose a free replacement or a full refund.</p>
-                  </div>
+                  <p className="ap__policy-point"><strong>Return —</strong> Return within 7 days of delivery. Pickup is free from your doorstep — you choose the pickup slot. Refunds go back to the original payment method within 3–5 business days after pickup.</p>
+                  <p className="ap__policy-point"><strong>Exchange —</strong> Exchange is for size only: the same design in a different size, within 7 days of delivery, with free pickup and delivery. If the size you want is out of stock, you will receive a full refund instead.</p>
+                  <p className="ap__policy-point"><strong>Condition —</strong> Items must be unworn, in their original packaging, with the AURAVÉ box and certificate.</p>
+                  <p className="ap__policy-point"><strong>Damaged or wrong item —</strong> If your piece arrives damaged or is not what you ordered, you can choose a free replacement or a full refund.</p>
                 </div>
                 {myReturns.length === 0 ? (
                   <div className="ap__empty">
@@ -375,9 +462,12 @@ export default function AccountPage() {
                 ) : (
                   <ul className="ap__orders">
                     {myReturns.map(o => (
-                      <li key={o.id} className="ap__order ap__order--stack">
-                        <div className="ap__order-meta">
-                          <span className="ap__order-id">Order {o.id}</span>
+                      <li key={o.id} className="ap__order">
+                        {o.items?.[0]?.image && (
+                          <img className="ap__order-thumb" src={o.items[0].image} alt="" />
+                        )}
+                        <div className="ap__order-main">
+                          <span className="ap__order-name">Order #{o.id}</span>
                           {o.returnRequest && (
                             <span className="ap__order-sub">
                               Return · Requested {formatDate(o.returnRequest.requestedAt)} · {o.returnRequest.items?.map(i => `${i.name} × ${i.qty}`).join(', ')} · Pickup: {o.returnRequest.pickupSlot}
@@ -389,13 +479,15 @@ export default function AccountPage() {
                             </span>
                           )}
                         </div>
-                        {o.returnRequest && (
-                          <span className="ap__order-status ap__order-status--shipped">{returnTimeline(o.returnRequest).currentLabel}</span>
-                        )}
-                        {o.exchangeRequest && (
-                          <span className="ap__order-status ap__order-status--shipped">{exchangeTimeline(o.exchangeRequest).currentLabel}</span>
-                        )}
-                        <Link to={`/account/orders/${o.id}`} className="ap__order-link">View →</Link>
+                        <div className="ap__order-right">
+                          {o.returnRequest && (
+                            <span className="ap__order-status ap__order-status--shipped">{returnTimeline(o.returnRequest).currentLabel}</span>
+                          )}
+                          {o.exchangeRequest && (
+                            <span className="ap__order-status ap__order-status--shipped">{exchangeTimeline(o.exchangeRequest).currentLabel}</span>
+                          )}
+                          <Link to={`/account/orders/${o.id}`} className="ap__order-link">View →</Link>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -542,10 +634,10 @@ export default function AccountPage() {
                 <div className="ap__card ap__rewards-how">
                   <div className="ap__card-head"><h2>How to Earn</h2></div>
                   <ul className="ap__how-list">
-                    <li><span>🛍</span><div><strong>Every purchase</strong><p>Earn 1 point per ₹10 spent</p></div></li>
-                    <li><span>⭐</span><div><strong>Write a review</strong><p>+50 points per review</p></div></li>
-                    <li><span>📸</span><div><strong>Share a photo</strong><p>+100 points</p></div></li>
-                    <li><span>👥</span><div><strong>Refer a friend</strong><p>+500 points on first order</p></div></li>
+                    <li><span className="ap__how-icon"><ShoppingBag size={19} /></span><div><strong>Every purchase</strong><p>Earn 1 point per ₹10 spent</p></div></li>
+                    <li><span className="ap__how-icon"><Star size={19} /></span><div><strong>Write a review</strong><p>+50 points per review</p></div></li>
+                    <li><span className="ap__how-icon"><Camera size={19} /></span><div><strong>Share a photo</strong><p>+100 points</p></div></li>
+                    <li><span className="ap__how-icon"><Users size={19} /></span><div><strong>Refer a friend</strong><p>+500 points on first order</p></div></li>
                   </ul>
                 </div>
               </div>
@@ -589,6 +681,7 @@ export default function AccountPage() {
 
             {/* ══ Security ══ */}
             {tab === 'security' && (
+              <>
               <div className="ap__card">
                 <div className="ap__card-head">
                   <h2>Security</h2>
@@ -612,7 +705,7 @@ export default function AccountPage() {
                   </div>
                   {passMsg && (
                     <p className={passMsg.ok ? 'ap__msg ap__msg--ok' : 'ap__msg ap__msg--err'}>
-                      {passMsg.ok ? '✓ ' : '⚠ '}{passMsg.text}
+                      {passMsg.ok ? <Check size={15} /> : <AlertTriangle size={15} />}{passMsg.text}
                     </p>
                   )}
                   <button type="submit" className="ap__btn ap__btn--primary">
@@ -620,6 +713,19 @@ export default function AccountPage() {
                   </button>
                 </form>
               </div>
+
+              {/* Danger zone */}
+              <div className="ap__danger">
+                <AlertTriangle size={19} />
+                <div className="ap__danger-text">
+                  <strong>Delete Account</strong>
+                  <p>This permanently removes your profile, addresses and order history.</p>
+                </div>
+                <button type="button" className="ap__danger-btn" onClick={handleDeleteAccount}>
+                  Delete Account
+                </button>
+              </div>
+              </>
             )}
 
           </main>

@@ -120,6 +120,19 @@ export function AuthProvider({ children }) {
     return { ok: true }
   }, [user])
 
+  // Demo account deletion: removes the stored user record and clears the
+  // session. Frontend-only — orders/addresses in other storage keys are not
+  // touched, and the demo account is re-seeded by loadUsers on next load.
+  const deleteAccount = useCallback(() => {
+    if (!user) return
+    try {
+      const raw = localStorage.getItem(USERS_KEY)
+      const users = raw ? JSON.parse(raw) : []
+      localStorage.setItem(USERS_KEY, JSON.stringify(users.filter((u) => u.email !== user.email)))
+    } catch { /* ignore */ }
+    setUser(null)
+  }, [user])
+
   const updatePhoto = useCallback((dataUrl) => updateProfile({ photo: dataUrl }), [updateProfile])
 
   const removePhoto = useCallback(() => {
@@ -132,9 +145,9 @@ export function AuthProvider({ children }) {
   }, [])
 
   const value = useMemo(() => ({
-    user, isLoggedIn: Boolean(user), signup, login, logout, updateProfile, updateName, updatePhone, changePassword, updatePhoto, removePhoto, resetPassword,
+    user, isLoggedIn: Boolean(user), signup, login, logout, updateProfile, updateName, updatePhone, changePassword, updatePhoto, removePhoto, resetPassword, deleteAccount,
     demoEmail: DEMO_USER.email, demoPassword: DEMO_PASSWORD,
-  }), [user, signup, login, logout, updateProfile, updateName, updatePhone, changePassword, updatePhoto, removePhoto, resetPassword])
+  }), [user, signup, login, logout, updateProfile, updateName, updatePhone, changePassword, updatePhoto, removePhoto, resetPassword, deleteAccount])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
