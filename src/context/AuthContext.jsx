@@ -85,10 +85,48 @@ export function AuthProvider({ children }) {
     })
   }, [])
 
+  const updatePhone = useCallback((phone) => {
+    setUser((cur) => {
+      if (!cur) return cur
+      const users = loadUsers().map((u) => (u.email === cur.email ? { ...u, phone } : u))
+      try { localStorage.setItem(USERS_KEY, JSON.stringify(users)) } catch { /* ignore */ }
+      return { ...cur, phone }
+    })
+  }, [])
+
+  const changePassword = useCallback((current, next) => {
+    const users = loadUsers()
+    const found = users.find((u) => u.email === user?.email)
+    if (!found || found.pass !== demoHash(current)) return { ok: false, error: 'Current password is incorrect.' }
+    if (next.length < 6) return { ok: false, error: 'New password must be at least 6 characters.' }
+    const updated = users.map((u) => (u.email === user.email ? { ...u, pass: demoHash(next) } : u))
+    try { localStorage.setItem(USERS_KEY, JSON.stringify(updated)) } catch { /* ignore */ }
+    return { ok: true }
+  }, [user])
+
+  const updatePhoto = useCallback((dataUrl) => {
+    setUser((cur) => {
+      if (!cur) return cur
+      const users = loadUsers().map((u) => (u.email === cur.email ? { ...u, photo: dataUrl } : u))
+      try { localStorage.setItem(USERS_KEY, JSON.stringify(users)) } catch { /* ignore */ }
+      return { ...cur, photo: dataUrl }
+    })
+  }, [])
+
+  const removePhoto = useCallback(() => {
+    setUser((cur) => {
+      if (!cur) return cur
+      const users = loadUsers().map((u) => { const { photo: _, ...rest } = u; return u.email === cur.email ? rest : u })
+      try { localStorage.setItem(USERS_KEY, JSON.stringify(users)) } catch { /* ignore */ }
+      const { photo: __, ...rest } = cur
+      return rest
+    })
+  }, [])
+
   const value = useMemo(() => ({
-    user, isLoggedIn: Boolean(user), signup, login, logout, updateName, resetPassword,
+    user, isLoggedIn: Boolean(user), signup, login, logout, updateName, updatePhone, changePassword, updatePhoto, removePhoto, resetPassword,
     demoEmail: DEMO_USER.email, demoPassword: DEMO_PASSWORD,
-  }), [user, signup, login, logout, updateName, resetPassword])
+  }), [user, signup, login, logout, updateName, updatePhoto, removePhoto, resetPassword])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

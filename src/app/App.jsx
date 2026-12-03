@@ -33,6 +33,7 @@ import CartPage from '../pages/CartPage'
 import OffersPage from '../pages/OffersPage'
 import HelpPage from '../pages/HelpPage'
 import ForgotPasswordPage from '../pages/ForgotPasswordPage'
+import LoginPage from '../pages/LoginPage'
 
 export default function App() {
   return (
@@ -64,6 +65,8 @@ export default function App() {
                         <Route path="policy/:slug" element={<PolicyPage />} />
                         <Route path="*" element={<NotFoundPage />} />
                       </Route>
+                      {/* Login — full screen, no header/footer */}
+                      <Route path="login" element={<LoginPage />} />
                       {/* Admin has its own layout (no store header/footer). */}
                       <Route path="admin/login" element={<AdminLoginPage />} />
                       <Route path="admin" element={<AdminLayout />}>

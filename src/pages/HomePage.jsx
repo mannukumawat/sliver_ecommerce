@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import EditorialHero from './home/EditorialHero'
 import ScrollExperience from '../experience/ScrollExperience'
 import HorizontalChapter from '../experience/HorizontalChapter'
 import '../experience/horizontal.css'
@@ -19,8 +18,7 @@ export default function HomePage() {
   }, [atelierOpen, reduced])
   return (
     <>
-      <EditorialHero onExplore={scrollHero ? () => setAtelierOpen(true) : undefined} />
-      {scrollHero && atelierOpen && <div ref={atelier}><ScrollExperience /></div>}
+      {scrollHero && <ScrollExperience />}
       {scrollHero && <HorizontalChapter />}
       <TrustStrip />
       <Categories />
