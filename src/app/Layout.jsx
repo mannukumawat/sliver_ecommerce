@@ -7,6 +7,7 @@ import Footer from '../components/Footer/Footer'
 import CartDrawer from '../components/CartDrawer/CartDrawer'
 import QuickViewModal from '../components/QuickViewModal/QuickViewModal'
 import Toast from '../components/Toast/Toast'
+import ScrollTop from '../components/ScrollTop/ScrollTop'
 import SmoothScroll from './SmoothScroll'
 import CustomCursor from '../components/CustomCursor/CustomCursor'
 
@@ -47,6 +48,7 @@ export default function Layout() {
       <Footer />
       <CartDrawer />
       <QuickViewModal />
+      <ScrollTop />
       <Toast />
     </>
   )

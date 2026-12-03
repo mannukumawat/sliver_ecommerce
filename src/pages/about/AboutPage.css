@@ -1,0 +1,18 @@
+/* About page — hero band, story, CTA. Story classes moved from Home.css. */
+.about-hero { background: var(--ice); padding: clamp(48px, 7vw, 88px) 0; }
+.about-hero h1 { font-size: var(--fs-h1); margin: 10px 0 14px; }
+.about-hero__lead { max-width: 640px; color: var(--text-soft); font-size: 1.05rem; line-height: 1.65; }
+
+.story__grid { display: grid; gap: 32px; align-items: center; }
+.story__img { aspect-ratio: 4 / 5; overflow: hidden; background: var(--ice); max-width: 520px; width: 100%; }
+.story__copy { display: grid; gap: 16px; max-width: 560px; }
+.story h2 { font-size: var(--fs-h2); }
+.story__pillars { display: grid; gap: 18px; margin-top: 12px; padding-top: 22px; border-top: 1px solid var(--line); list-style: none; }
+.story__pillars h3 { font-size: 1.1rem; margin-bottom: 4px; }
+.story__pillars p { font-size: 14px; color: var(--text-soft); }
+@media (min-width: 900px) { .story__grid { grid-template-columns: 1fr 1fr; gap: clamp(40px, 6vw, 104px); } }
+
+.about-cta { background: var(--midnight); color: var(--ice); padding: clamp(48px, 7vw, 80px) 0; text-align: center; }
+.about-cta__inner { display: grid; justify-items: center; gap: 14px; }
+.about-cta h2 { color: #fff; font-size: var(--fs-h2); }
+.about-cta p { color: var(--ice); opacity: .85; margin-bottom: 18px; }

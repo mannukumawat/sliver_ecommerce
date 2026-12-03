@@ -58,7 +58,7 @@ export default function Header() {
                 <MegaMenu open={mega} onNavigate={() => setMega(false)} />
               </li>
               <li><Link to="/collection?new=1&sort=newest" className={loc.search.includes('new=1') ? 'active' : ''}>New Arrivals</Link></li>
-              <li><Link to="/#story">About</Link></li>
+              <li><Link to="/about">About</Link></li>
             </ul>
           </nav>
         </div>

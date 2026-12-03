@@ -34,8 +34,8 @@ export default function Footer() {
         <nav aria-label="About">
           <h2>About</h2>
           <ul>
-            <li><Link to="/#story">Our story</Link></li>
-            <li><Link to="/#craft">Craftsmanship</Link></li>
+            <li><Link to="/about">Our story</Link></li>
+            <li><Link to="/about">Craftsmanship</Link></li>
             <li><Link to="/collection?new=1&sort=newest">New arrivals</Link></li>
             <li><Link to="/wishlist">Wishlist</Link></li>
           </ul>

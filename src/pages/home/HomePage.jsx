@@ -11,7 +11,6 @@ import { NewArrivals } from './sections/NewArrivals'
 import { Bestsellers } from './sections/Bestsellers'
 import { Editorial } from './sections/Editorial'
 import { Testimonials } from './sections/Testimonials'
-import { BrandStory } from '../about/BrandStory'
 import Newsletter from '../../components/Newsletter/Newsletter'
 import './Home.css'
 
@@ -33,7 +32,6 @@ export default function HomePage() {
       <NewArrivals />
       <Bestsellers />
       <Editorial />
-      <BrandStory />
       <Testimonials />
       <Newsletter />
     </>

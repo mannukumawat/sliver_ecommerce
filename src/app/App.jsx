@@ -29,6 +29,7 @@ const SearchPage = lazy(() => import('../pages/search/SearchPage'))
 const CartPage = lazy(() => import('../pages/cart/CartPage'))
 const OffersPage = lazy(() => import('../pages/offers/OffersPage'))
 const HelpPage = lazy(() => import('../pages/help/HelpPage'))
+const AboutPage = lazy(() => import('../pages/about/AboutPage'))
 const ForgotPasswordPage = lazy(() => import('../pages/login/ForgotPasswordPage'))
 const LoginPage = lazy(() => import('../pages/login/LoginPage'))
 const AdminLayout = lazy(() => import('../pages/admin/AdminLayout'))
@@ -66,6 +67,7 @@ export default function App() {
                         <Route path="cart" element={<CartPage />} />
                         <Route path="offers" element={<OffersPage />} />
                         <Route path="help" element={<HelpPage />} />
+                        <Route path="about" element={<AboutPage />} />
                         <Route path="forgot-password" element={<ForgotPasswordPage />} />
                         <Route path="checkout" element={<CheckoutPage />} />
                         <Route path="checkout/success" element={<OrderSuccessPage />} />

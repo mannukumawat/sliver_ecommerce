@@ -85,15 +85,6 @@
   .edit__copy { padding-left: max(var(--gutter), calc((100vw - var(--max)) / 2)); }
 }
 
-/* Story */
-.story__grid { display: grid; gap: 32px; align-items: center; }
-.story__img { aspect-ratio: 4 / 5; overflow: hidden; background: var(--ice); max-width: 520px; width: 100%; }
-.story__copy { display: grid; gap: 16px; max-width: 560px; }
-.story h2 { font-size: var(--fs-h2); }
-.story__pillars { display: grid; gap: 18px; margin-top: 12px; padding-top: 22px; border-top: 1px solid var(--line); }
-.story__pillars h3 { font-size: 1.1rem; margin-bottom: 4px; }
-.story__pillars p { font-size: 14px; color: var(--text-soft); }
-@media (min-width: 900px) { .story__grid { grid-template-columns: 1fr 1fr; gap: clamp(40px, 6vw, 104px); } }
 
 /* Testimonials */
 .tst__demo { font-size: 12.5px; color: var(--text-soft); border: 1px dashed var(--line); padding: 8px 12px; }

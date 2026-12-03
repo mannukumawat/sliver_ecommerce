@@ -19,7 +19,7 @@ export default function EditorialHero({ onExplore }) {
         <p className="eh__description">Some things are more than beautiful.<br />They become a part of you.</p>
         <div className="eh__actions">
           <Link className="eh__shop" to="/collection">Explore the collection <span aria-hidden="true">↗</span></Link>
-          <Link className="eh__story" to="/#story">Our story <span aria-hidden="true">↗</span></Link>
+          <Link className="eh__story" to="/about">Our story <span aria-hidden="true">↗</span></Link>
         </div>
         <div className="eh__footer"><span className="eh__star" aria-hidden="true">✳</span><p>Little details.<br /><strong>Lasting impressions.</strong></p><span className="eh__edition">THE AURAVÉ EDIT<br />01 / EVERYDAY MUSE</span></div>
       </div>
