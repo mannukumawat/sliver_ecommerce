@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
+import PageLoader from './PageLoader'
 import AnnouncementBar from '../components/AnnouncementBar/AnnouncementBar'
 import Header from '../components/Header/Header'
 import Footer from '../components/Footer/Footer'
@@ -39,7 +40,9 @@ export default function Layout() {
       <AnnouncementBar />
       <Header />
       <main id="main" key={pathname} className="page-enter">
-        <Outlet />
+        <Suspense fallback={<PageLoader />}>
+          <Outlet />
+        </Suspense>
       </main>
       <Footer />
       <CartDrawer />

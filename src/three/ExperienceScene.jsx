@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Environment, MeshReflectorMaterial, ContactShadows } from '@react-three/drei'
+import { AdaptiveDpr, ContactShadows, Environment, Lightformer } from '@react-three/drei'
 import * as THREE from 'three'
 import { MODELS } from './models'
 import { PIECES, SEL0, clamp01, smooth, snapIdx } from '../experience/pieces'
@@ -20,7 +20,7 @@ const FIT = { ring: [0, 1], necklace: [0.1, 1], earrings: [-0.5, 1], bracelet: [
  *   hero pendant (drops in, swings, rotates + zooms into the stone)  ->  row of six pieces that
  *   slides with scroll  ->  inspect mode (drag to rotate / wheel to zoom, written by the overlay).
  */
-function Rig({ mobile, animate, rig }) {
+function Rig({ mobile, lite, animate, rig }) {
   const hero = useRef()
   const swing = useRef()
   const row = useRef()
@@ -36,15 +36,16 @@ function Rig({ mobile, animate, rig }) {
   const bokehTex = useMemo(() => radialTexture('rgba(190,215,255,0.9)', 'rgba(190,215,255,0)'), [])
   const floorAlpha = useMemo(() => radialTexture('rgba(255,255,255,1)', 'rgba(0,0,0,1)'), [])
   const bokehGeo = useMemo(() => {
-    const n = mobile ? 14 : 30
+    // Lite mode halves the decorative particle counts; elements stay, cheaper.
+    const n = lite ? Math.round((mobile ? 14 : 30) / 2) : mobile ? 14 : 30
     const arr = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) arr.set([(Math.random() - 0.5) * 14, (Math.random() - 0.5) * 6, -2.5 - Math.random() * 4], i * 3)
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(arr, 3))
     return g
-  }, [mobile])
+  }, [mobile, lite])
   const dustGeo = useMemo(() => {
-    const n = mobile ? 36 : 90
+    const n = lite ? Math.round((mobile ? 36 : 90) / 2) : mobile ? 36 : 90
     const arr = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) {
       const r = 1.8 + Math.random() * 2.4, th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1)
@@ -53,7 +54,7 @@ function Rig({ mobile, animate, rig }) {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(arr, 3))
     return g
-  }, [mobile])
+  }, [mobile, lite])
 
   useFrame(({ clock, camera }, dt) => {
     const t = clock.getElapsedTime()
@@ -160,15 +161,14 @@ function Rig({ mobile, animate, rig }) {
       <points ref={bokeh} geometry={bokehGeo}>
         <pointsMaterial map={bokehTex} size={0.28} transparent opacity={0.08} blending={THREE.AdditiveBlending} depthWrite={false} sizeAttenuation />
       </points>
-      {mobile ? (
-        <ContactShadows position={[0, FLOOR_Y, 0]} opacity={0.5} scale={14} blur={2.6} far={2.2} resolution={256} color="#000a1c" />
-      ) : (
+      {/* Grounding shadow on every tier (the old reflector floor rendered the
+          whole scene a second time; a plain dark disc + this shadow reads the
+          same from the hero camera at a fraction of the cost). */}
+      <ContactShadows position={[0, mobile ? FLOOR_Y : FLOOR_Y + 0.005, 0]} opacity={0.5} scale={14} blur={2.6} far={2.2} resolution={lite ? 128 : 256} color="#000a1c" />
+      {!mobile && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y, 0]}>
           <circleGeometry args={[4.6, 64]} />
-          <MeshReflectorMaterial
-            blur={[260, 80]} resolution={512} mixBlur={1} mixStrength={22} mixContrast={1.1} roughness={0.9} depthScale={1.1}
-            minDepthThreshold={0.4} maxDepthThreshold={1.4} color="#04060b" metalness={0.6} transparent alphaMap={floorAlpha}
-          />
+          <meshStandardMaterial color="#04060b" roughness={1} metalness={0} transparent alphaMap={floorAlpha} />
         </mesh>
       )}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR_Y + 0.01, 0]}>
@@ -202,6 +202,34 @@ function SceneReady({ onReady }) {
   return null
 }
 
+// Adaptive-quality companion for AdaptiveDpr: AdaptiveDpr only reacts when
+// R3F's performance state regresses, and nothing in this scene calls regress()
+// on its own. This watches the real frame rate and regresses after a sustained
+// slow stretch (below ~45 fps over a full second, throttled), so the DPR steps
+// down while the scene is struggling and recovers via the Canvas debounce.
+function FpsRegressor({ enabled }) {
+  const regress = useThree((state) => state.performance.regress)
+  const acc = useRef({ time: 0, frames: 0, last: 0 })
+  useFrame((_, dt) => {
+    if (!enabled) return
+    const a = acc.current
+    a.time += dt
+    a.frames += 1
+    if (a.time < 1) return
+    const fps = a.frames / a.time
+    a.time = 0
+    a.frames = 0
+    if (fps < 45) {
+      const now = performance.now()
+      if (now - a.last > 1500) {
+        a.last = now
+        regress()
+      }
+    }
+  })
+  return null
+}
+
 function ContextEvents({ onFail }) {
   const gl = useThree((state) => state.gl)
   useEffect(() => {
@@ -212,11 +240,12 @@ function ContextEvents({ onFail }) {
   return null
 }
 
-export default function ExperienceScene({ active, animate, mobile, rig, onReady, onFail }) {
+export default function ExperienceScene({ active, animate, mobile, lite, rig, onReady, onFail }) {
   return (
     <Canvas
       frameloop={active ? (animate ? 'always' : 'demand') : 'never'}
-      dpr={[1, mobile ? 1.25 : 1.75]}
+      dpr={lite ? 1 : [1, mobile ? 1.25 : 1.75]}
+      performance={{ debounce: 2000 }}
       camera={{ position: [0, 0.3, mobile ? 5.3 : 4.7], fov: 34 }}
       gl={{ antialias: !mobile, alpha: true, powerPreference: mobile ? 'default' : 'high-performance' }}
       onCreated={({ gl }) => {
@@ -229,9 +258,22 @@ export default function ExperienceScene({ active, animate, mobile, rig, onReady,
       <directionalLight position={[-3, 1, 2]} intensity={1.6} color="#bbd8ff" />
       <directionalLight position={[2, 2, -3]} intensity={3} color="#ffffff" />
       <ContextEvents onFail={onFail} />
+      {!lite && <AdaptiveDpr />}
+      {!lite && <FpsRegressor enabled={active && animate} />}
       <Suspense fallback={null}>
-        <Environment files={`${import.meta.env.BASE_URL}hdri/studio_small_09_1k.hdr`} environmentIntensity={1.7} />
-        <Rig mobile={mobile} animate={animate} rig={rig} />
+        {/* Zero-download studio environment: Lightformers are rendered into a
+            cubemap on the GPU (no HDR file fetched), shaped like a photo
+            studio — big softbox above, strips at the sides — so the silver
+            keeps the reflections the old 1.6 MB HDRI gave it. */}
+        <Environment resolution={256} environmentIntensity={1.7}>
+          <color attach="background" args={['#0b0f16']} />
+          <Lightformer form="rect" intensity={5} position={[0, 5, 0]} rotation-x={Math.PI / 2} scale={[9, 9, 1]} />
+          <Lightformer form="rect" intensity={3} position={[-5, 1, -1]} rotation-y={Math.PI / 2} scale={[7, 2.5, 1]} color="#dfe9ff" />
+          <Lightformer form="rect" intensity={3} position={[5, 0, -1]} rotation-y={-Math.PI / 2} scale={[7, 2.5, 1]} color="#fff1dd" />
+          <Lightformer form="rect" intensity={1.5} position={[0, 2, 6]} scale={[7, 3, 1]} />
+          <Lightformer form="rect" intensity={1} position={[0, 1, -6]} rotation-y={Math.PI} scale={[8, 2, 1]} color="#bcd3fa" />
+        </Environment>
+        <Rig mobile={mobile} lite={lite} animate={animate} rig={rig} />
         <SceneReady onReady={onReady} />
       </Suspense>
     </Canvas>

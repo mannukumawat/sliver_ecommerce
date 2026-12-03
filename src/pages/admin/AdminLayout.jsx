@@ -1,6 +1,8 @@
+import { Suspense } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, Package, ShoppingBag, Star, Tag, Users, Settings, Plus } from 'lucide-react'
 import { useAdmin } from '../../context/AdminContext'
+import PageLoader from '../../app/PageLoader'
 import './Admin.css'
 
 const NAV = [
@@ -76,7 +78,9 @@ export default function AdminLayout() {
           </div>
         </header>
         <div className="admin__body">
-          <Outlet />
+          <Suspense fallback={<PageLoader />}>
+            <Outlet />
+          </Suspense>
         </div>
       </div>
     </div>

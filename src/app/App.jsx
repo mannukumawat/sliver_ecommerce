@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { CartProvider } from '../context/CartContext'
 import { WishlistProvider } from '../context/WishlistContext'
@@ -7,33 +8,38 @@ import { OrdersProvider } from '../context/OrdersContext'
 import { SettingsProvider } from '../context/SettingsContext'
 import { CouponsProvider } from '../context/CouponsContext'
 import { AdminProvider } from '../context/AdminContext'
-import AdminLayout from '../pages/admin/AdminLayout'
-import AdminLoginPage from '../pages/admin/AdminLoginPage'
-import AdminDashboardPage from '../pages/admin/AdminDashboardPage'
-import AdminOrdersPage from '../pages/admin/AdminOrdersPage'
-import AdminProductsPage from '../pages/admin/AdminProductsPage'
-import AdminCustomersPage from '../pages/admin/AdminCustomersPage'
-import AdminCouponsPage from '../pages/admin/AdminCouponsPage'
-import AdminReviewsPage from '../pages/admin/AdminReviewsPage'
-import AdminSettingsPage from '../pages/admin/AdminSettingsPage'
 import Layout from './Layout'
+import PageLoader from './PageLoader'
+// HomePage stays eager: it is the entry route for almost all traffic, and
+// making it lazy would stack a route spinner in front of the hero's own
+// loading state. Every other page is split into its own chunk below.
 import HomePage from '../pages/HomePage'
-import CollectionPage from '../pages/CollectionPage'
-import ProductPage from '../pages/ProductPage'
-import WishlistPage from '../pages/WishlistPage'
-import PolicyPage from '../pages/PolicyPage'
-import NotFoundPage from '../pages/NotFoundPage'
-import CheckoutPage from '../pages/CheckoutPage'
-import OrderSuccessPage from '../pages/OrderSuccessPage'
-import AccountPage from '../pages/AccountPage'
-import OrdersListPage from '../pages/OrdersListPage'
-import OrderDetailPage from '../pages/OrderDetailPage'
-import SearchPage from '../pages/SearchPage'
-import CartPage from '../pages/CartPage'
-import OffersPage from '../pages/OffersPage'
-import HelpPage from '../pages/HelpPage'
-import ForgotPasswordPage from '../pages/ForgotPasswordPage'
-import LoginPage from '../pages/LoginPage'
+
+const CollectionPage = lazy(() => import('../pages/CollectionPage'))
+const ProductPage = lazy(() => import('../pages/ProductPage'))
+const WishlistPage = lazy(() => import('../pages/WishlistPage'))
+const PolicyPage = lazy(() => import('../pages/PolicyPage'))
+const NotFoundPage = lazy(() => import('../pages/NotFoundPage'))
+const CheckoutPage = lazy(() => import('../pages/CheckoutPage'))
+const OrderSuccessPage = lazy(() => import('../pages/OrderSuccessPage'))
+const AccountPage = lazy(() => import('../pages/AccountPage'))
+const OrdersListPage = lazy(() => import('../pages/OrdersListPage'))
+const OrderDetailPage = lazy(() => import('../pages/OrderDetailPage'))
+const SearchPage = lazy(() => import('../pages/SearchPage'))
+const CartPage = lazy(() => import('../pages/CartPage'))
+const OffersPage = lazy(() => import('../pages/OffersPage'))
+const HelpPage = lazy(() => import('../pages/HelpPage'))
+const ForgotPasswordPage = lazy(() => import('../pages/ForgotPasswordPage'))
+const LoginPage = lazy(() => import('../pages/LoginPage'))
+const AdminLayout = lazy(() => import('../pages/admin/AdminLayout'))
+const AdminLoginPage = lazy(() => import('../pages/admin/AdminLoginPage'))
+const AdminDashboardPage = lazy(() => import('../pages/admin/AdminDashboardPage'))
+const AdminOrdersPage = lazy(() => import('../pages/admin/AdminOrdersPage'))
+const AdminProductsPage = lazy(() => import('../pages/admin/AdminProductsPage'))
+const AdminCustomersPage = lazy(() => import('../pages/admin/AdminCustomersPage'))
+const AdminCouponsPage = lazy(() => import('../pages/admin/AdminCouponsPage'))
+const AdminReviewsPage = lazy(() => import('../pages/admin/AdminReviewsPage'))
+const AdminSettingsPage = lazy(() => import('../pages/admin/AdminSettingsPage'))
 
 export default function App() {
   return (
@@ -46,6 +52,10 @@ export default function App() {
                 <CartProvider>
                   <OrdersProvider>
                     <AdminProvider>
+                    {/* Storefront pages suspend at Layout's own boundary so the
+                        header/footer stay put; this outer boundary covers the
+                        full-screen login and admin routes. */}
+                    <Suspense fallback={<PageLoader />}>
                     <Routes>
                       <Route element={<Layout />}>
                         <Route index element={<HomePage />} />
@@ -80,6 +90,7 @@ export default function App() {
                         <Route path="settings" element={<AdminSettingsPage />} />
                       </Route>
                     </Routes>
+                    </Suspense>
                     </AdminProvider>
                   </OrdersProvider>
                 </CartProvider>

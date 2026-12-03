@@ -21,12 +21,21 @@ class Boundary extends Component {
  * Cinematic 3D stage. Does not render the canvas until the section is near the
  * viewport, pauses the render loop when it leaves, honours reduced-motion, and
  * shows the static vector pendant as loader backdrop and as the failure fallback.
+ * Small screens and weak hardware (few cores / little device memory) get the
+ * lite quality tier: fixed DPR 1, cheaper shadows, half the ambient particles.
  */
 export default function HeroExperience({ rig }) {
   const [near, nearIn] = useInView({ rootMargin: '300px 0px' })
   const [vis, visIn] = useInView({ rootMargin: '0px' }, false)
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
   const mobile = useMediaQuery('(max-width: 899px)')
+  const [weakHardware] = useState(() => {
+    if (typeof navigator === 'undefined') return false
+    const cores = navigator.hardwareConcurrency ?? 8
+    const memory = navigator.deviceMemory ?? 8
+    return cores <= 4 || memory <= 4
+  })
+  const lite = mobile || weakHardware
   const [supported] = useState(webglOK)
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -54,7 +63,7 @@ export default function HeroExperience({ rig }) {
         <div className={`stage__canvas ${shown ? 'is-ready' : ''}`}>
           <Boundary onFail={() => setFailed(true)}>
             <Suspense fallback={null}>
-              <ExperienceScene active={visIn && !tabHidden} animate={!reduced} mobile={mobile} rig={rig} onReady={() => setReady(true)} onFail={() => setFailed(true)} />
+              <ExperienceScene active={visIn && !tabHidden} animate={!reduced} mobile={mobile} lite={lite} rig={rig} onReady={() => setReady(true)} onFail={() => setFailed(true)} />
             </Suspense>
           </Boundary>
         </div>
