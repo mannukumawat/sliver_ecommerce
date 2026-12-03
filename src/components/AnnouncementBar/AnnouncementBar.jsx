@@ -15,7 +15,13 @@ export default function AnnouncementBar() {
   }
   return (
     <div className="announce" role="region" aria-label="Announcement">
-      <p>{settings.announcement}</p>
+      <p className="announce__msg">
+        <span className="announce__main">{settings.announcement}</span>
+        <span className="announce__extra" aria-hidden="true">
+          <span className="announce__dot" />
+          7-Day Easy Returns &amp; Size Exchange
+        </span>
+      </p>
       <button onClick={dismiss} aria-label="Dismiss announcement"><X size={16} /></button>
     </div>
   )

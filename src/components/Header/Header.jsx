@@ -3,6 +3,8 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronDown, Heart, Menu, Search, ShoppingBag, User } from 'lucide-react'
 import Logo from '../Logo/Logo'
 import MegaMenu from './MegaMenu'
+import LocaleSwitcher from './LocaleSwitcher'
+import CategoryStrip from './CategoryStrip'
 import MobileNav from './MobileNav'
 import SearchDialog from './SearchDialog'
 import AccountDrawer from './AccountDrawer'
@@ -64,7 +66,9 @@ export default function Header() {
         <div className="hdr__logo"><Logo /></div>
 
         <div className="hdr__right">
-          <button className="hdr__icon" onClick={() => setSearchOpen(true)} aria-label="Search" aria-haspopup="dialog"><Search size={21} /></button>
+          <LocaleSwitcher />
+          <button className="hdr__searchpill" onClick={() => setSearchOpen(true)} aria-label="Search" aria-haspopup="dialog"><Search size={16} /><span>Search jewellery…</span></button>
+          <button className="hdr__icon hdr__searchicon" onClick={() => setSearchOpen(true)} aria-label="Search" aria-haspopup="dialog"><Search size={21} /></button>
           <Link to="/wishlist" className="hdr__icon hdr__wish" aria-label={`Wishlist, ${wish.count} saved`}>
             <Heart size={21} />{wish.count > 0 && <span className="hdr__count" aria-hidden="true">{wish.count}</span>}
           </Link>
@@ -74,6 +78,8 @@ export default function Header() {
           </button>
         </div>
       </div>
+
+      <CategoryStrip />
 
       <MobileNav open={navOpen} onClose={() => setNavOpen(false)} />
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
