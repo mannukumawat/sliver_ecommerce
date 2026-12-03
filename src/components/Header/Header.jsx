@@ -47,6 +47,7 @@ export default function Header() {
       <div className="hdr__bar container">
         <div className="hdr__left">
           <button className="hdr__icon hdr__menu" onClick={() => setNavOpen(true)} aria-label="Open menu" aria-haspopup="dialog"><Menu size={22} /></button>
+          <div className="hdr__logo"><Logo /></div>
           <nav className="hdr__nav" aria-label="Primary">
             <ul>
               <li><NavLink to="/" end>Home</NavLink></li>
@@ -62,8 +63,6 @@ export default function Header() {
             </ul>
           </nav>
         </div>
-
-        <div className="hdr__logo"><Logo /></div>
 
         <div className="hdr__right">
           <LocaleSwitcher />
