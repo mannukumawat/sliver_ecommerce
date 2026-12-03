@@ -24,6 +24,12 @@ export const RETURN_REASONS = [
   'Changed my mind',
 ]
 
+export const EXCHANGE_REASONS = [
+  'Wrong size',
+  'Size not comfortable',
+  'Other',
+]
+
 export const REFUND_METHODS = [
   { id: 'original', label: 'Original payment method (demo)' },
   { id: 'wallet', label: 'AURAVÉ wallet credit' },
@@ -132,6 +138,28 @@ export function returnTimeline(returnRequest) {
 export function returnBadge(order) {
   if (!order.returnRequest) return null
   return returnTimeline(order.returnRequest).currentLabel === 'Refund processed' ? 'Returned' : 'Return requested'
+}
+
+// Exchange progress: Requested (day 0) -> Pickup scheduled (day 1) -> Picked up
+// (day 2) -> Replacement dispatched (day 3+).
+export function exchangeTimeline(exchangeRequest) {
+  const steps = [
+    { key: 'Exchange requested', date: exchangeRequest.requestedAt },
+    { key: 'Pickup scheduled', date: addDays(exchangeRequest.requestedAt, 1) },
+    { key: 'Picked up', date: addDays(exchangeRequest.requestedAt, 2) },
+    { key: 'Replacement dispatched', date: addDays(exchangeRequest.requestedAt, 3) },
+  ]
+  const days = daysSince(exchangeRequest.requestedAt)
+  const current = days <= 0 ? 0 : days === 1 ? 1 : days === 2 ? 2 : 3
+  return {
+    currentLabel: steps[current].key,
+    steps: steps.map((s, i) => ({ ...s, done: i <= current })),
+  }
+}
+
+export function exchangeBadge(order) {
+  if (!order.exchangeRequest) return null
+  return exchangeTimeline(order.exchangeRequest).currentLabel === 'Replacement dispatched' ? 'Exchanged' : 'Exchange requested'
 }
 
 // Pickup slots for a return: tomorrow and the day after, two windows each.

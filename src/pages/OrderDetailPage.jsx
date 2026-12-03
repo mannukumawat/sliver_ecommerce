@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Check, Copy, Package, RotateCcw, Truck, Undo2, X } from 'lucide-react'
+import { Check, Copy, Package, RefreshCcw, RotateCcw, Truck, Undo2, X } from 'lucide-react'
 import Breadcrumbs from '../components/Breadcrumbs/Breadcrumbs'
 import Button from '../components/Button/Button'
 import Quantity from '../components/Quantity/Quantity'
@@ -13,16 +13,27 @@ import { inr } from '../utils/format'
 import { formatDate } from '../utils/validation'
 import { addressLabel } from '../hooks/useAddresses'
 import {
-  CANCEL_REASONS, COURIER_NAME, REFUND_METHODS, RETURN_REASONS,
-  pickupSlots, refundStatus, returnTimeline, returnWindow, trackingEvents, trackingIdFor,
+  CANCEL_REASONS, COURIER_NAME, EXCHANGE_REASONS, REFUND_METHODS, RETURN_REASONS,
+  exchangeTimeline, pickupSlots, refundStatus, returnTimeline, returnWindow, trackingEvents, trackingIdFor,
 } from '../utils/orderStatus'
+
+// Parse a product's size field into selectable sizes, e.g. "Sizes 6-10" -> ['6','7','8','9','10'].
+// Returns null when no numeric range is present (caller falls back to a text input).
+function sizeOptionsFor(item) {
+  const size = getProduct(item?.slug)?.size || ''
+  const m = size.match(/(\d+)\s*[-–]\s*(\d+)/)
+  if (!m) return null
+  const from = Number(m[1]); const to = Number(m[2])
+  if (to < from || to - from > 20) return null
+  return Array.from({ length: to - from + 1 }, (_, i) => String(from + i))
+}
 import NotFoundPage from './NotFoundPage'
 import { StatusPill } from './OrdersListPage'
 import './OrdersPage.css'
 
 export default function OrderDetailPage() {
   const { id } = useParams()
-  const { getOrder, cancelOrder, requestReturn } = useOrders()
+  const { getOrder, cancelOrder, requestReturn, requestExchange } = useOrders()
   const { add } = useCart()
   const { showToast } = useUI()
   const navigate = useNavigate()
@@ -39,6 +50,15 @@ export default function OrderDetailPage() {
   const [refundMethod, setRefundMethod] = useState(REFUND_METHODS[0].id)
   const [returnErr, setReturnErr] = useState('')
   const [returnDone, setReturnDone] = useState(false)
+  const [showExchange, setShowExchange] = useState(false)
+  const [exchangeSlug, setExchangeSlug] = useState('')
+  const [exchangeFromSize, setExchangeFromSize] = useState('')
+  const [exchangeSize, setExchangeSize] = useState('')
+  const [exchangeReason, setExchangeReason] = useState(EXCHANGE_REASONS[0])
+  const [exPickupAddress, setExPickupAddress] = useState('')
+  const [exPickupSlot, setExPickupSlot] = useState('')
+  const [exchangeErr, setExchangeErr] = useState('')
+  const [exchangeDone, setExchangeDone] = useState(false)
 
   const order = getOrder(id)
   const slots = useMemo(() => pickupSlots(), [])
@@ -50,7 +70,11 @@ export default function OrderDetailPage() {
   const win = returnWindow(order)
   const canCancel = order.status === 'Placed' || order.status === 'Packed'
   const canReturn = order.status === 'Delivered' && win.open && !order.returnRequest
+  const canExchange = order.status === 'Delivered' && win.open && !order.returnRequest && !order.exchangeRequest
   const ret = order.returnRequest ? returnTimeline(order.returnRequest) : null
+  const exc = order.exchangeRequest ? exchangeTimeline(order.exchangeRequest) : null
+  const exchangeItem = order.items.find((i) => i.slug === exchangeSlug) || order.items[0]
+  const exchangeSizes = sizeOptionsFor(exchangeItem)
   const defaultSlot = slots[0]?.id || ''
 
   const copyTracking = async () => {
@@ -89,6 +113,44 @@ export default function OrderDetailPage() {
     setShowReturn(false)
     setReturnDone(true)
     showToast('Return requested. Pickup will be scheduled (demo).')
+  }
+
+  const openExchange = () => {
+    const first = order.items[0]
+    const opts = sizeOptionsFor(first)
+    setExchangeSlug(first?.slug || '')
+    setExchangeFromSize(opts?.[0] || '')
+    setExchangeSize(opts?.[1] || opts?.[0] || '')
+    setExPickupAddress(`${order.address.fullName}\n${addressLabel(order.address)}\n${order.address.phone}`)
+    setExPickupSlot(defaultSlot)
+    setExchangeErr('')
+    setShowExchange(true)
+  }
+
+  const pickExchangeItem = (slug) => {
+    const item = order.items.find((i) => i.slug === slug)
+    const opts = sizeOptionsFor(item)
+    setExchangeSlug(slug)
+    setExchangeFromSize(opts?.[0] || '')
+    setExchangeSize(opts?.[1] || opts?.[0] || '')
+  }
+
+  const submitExchange = () => {
+    if (!exchangeItem) { setExchangeErr('Select an item to exchange.'); return }
+    if (!exchangeSize.trim()) { setExchangeErr('Choose the new size you want.'); return }
+    if (exchangeFromSize.trim() && exchangeFromSize.trim() === exchangeSize.trim()) { setExchangeErr('The new size must be different from the size you have.'); return }
+    if (!exPickupAddress.trim()) { setExchangeErr('Enter a pickup address.'); return }
+    const slot = slots.find((s) => s.id === exPickupSlot) || slots[0]
+    const ok = requestExchange(order.id, {
+      item: { slug: exchangeItem.slug, name: exchangeItem.name, price: exchangeItem.price },
+      fromSize: exchangeFromSize.trim(), newSize: exchangeSize.trim(),
+      reason: exchangeReason, pickupAddress: exPickupAddress.trim(),
+      pickupSlot: slot.label,
+    })
+    if (!ok) { setExchangeErr('This order can no longer be exchanged.'); return }
+    setShowExchange(false)
+    setExchangeDone(true)
+    showToast('Exchange requested. Pickup will be scheduled (demo).')
   }
 
   const buyAgain = () => {
@@ -181,7 +243,27 @@ export default function OrderDetailPage() {
           </ol>
         </section>
       )}
+      {/* Exchange status */}
+      {order.exchangeRequest && exc && (
+        <section className="co-card trk-card" aria-labelledby="exc-title">
+          <h2 id="exc-title"><RefreshCcw size={20} /> Exchange — {exc.currentLabel}</h2>
+          <p className="field__hint">
+            {order.exchangeRequest.item?.name} · Size {order.exchangeRequest.fromSize || '—'} → {order.exchangeRequest.newSize} · Reason: {order.exchangeRequest.reason} ·
+            Pickup: {order.exchangeRequest.pickupSlot}. Same design in the new size, with free pickup and delivery (demo).
+          </p>
+          <ol className="timeline" aria-label="Exchange timeline">
+            {exc.steps.map((s) => (
+              <li key={s.key} className={s.done ? 'is-done' : ''}>
+                <span className="timeline__dot">{s.done ? <Check size={13} /> : ''}</span>
+                <strong>{s.key}</strong>
+                <em>{s.done ? formatDate(s.date) : `Expected ${formatDate(s.date)}`}</em>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {returnDone && !order.returnRequest && <p className="co-note"><Check size={16} /> Return requested — refresh to see its status timeline.</p>}
+      {exchangeDone && !order.exchangeRequest && <p className="co-note"><Check size={16} /> Exchange requested — refresh to see its status timeline.</p>}
 
       <div className="checkout__grid">
         <div className="checkout__main">
@@ -203,11 +285,12 @@ export default function OrderDetailPage() {
               <Button variant="secondary" onClick={buyAgain}><RotateCcw size={15} /> Buy again</Button>
               {canCancel && !cancelled && !showCancel && <Button variant="secondary" onClick={() => setShowCancel(true)}>Cancel order</Button>}
               {canReturn && !showReturn && <Button variant="secondary" onClick={openReturn}><Undo2 size={15} /> Return items</Button>}
-              {order.status === 'Delivered' && !win.open && !order.returnRequest && (
+              {canExchange && !showExchange && <Button variant="secondary" onClick={openExchange}><RefreshCcw size={15} /> Exchange size</Button>}
+              {order.status === 'Delivered' && !win.open && !order.returnRequest && !order.exchangeRequest && (
                 <span className="field__hint">Return window closed on {formatDate(win.closesAt)} (7 days after delivery on {formatDate(win.deliveredAt)}).</span>
               )}
-              {order.status === 'Delivered' && win.open && !order.returnRequest && (
-                <span className="field__hint">Returnable until {formatDate(win.closesAt)} — 7 days after delivery.</span>
+              {order.status === 'Delivered' && win.open && !order.returnRequest && !order.exchangeRequest && (
+                <span className="field__hint">Returnable until {formatDate(win.closesAt)} — 7 days after delivery. Size exchange is available until the same date.</span>
               )}
             </div>
           </section>
@@ -278,6 +361,68 @@ export default function OrderDetailPage() {
               <div className="co-card__foot">
                 <Button onClick={submitReturn}>Submit return request</Button>
                 <Button variant="secondary" onClick={() => setShowReturn(false)}>Cancel</Button>
+              </div>
+            </section>
+          )}
+
+          {/* Exchange request form */}
+          {showExchange && canExchange && (
+            <section className="co-card trk-card" aria-labelledby="exc-form-title">
+              <h2 id="exc-form-title"><RefreshCcw size={20} /> Exchange size</h2>
+              <p className="field__hint">Same design, different size — within 7 days of delivery, with free pickup and delivery. If the size you want is out of stock, you will receive a full refund instead.</p>
+              <fieldset className="trk-fieldset"><legend>Item to exchange</legend>
+                <div className="trk-reasons">
+                  {order.items.map((item) => (
+                    <label key={item.slug} className="trk-reason">
+                      <input type="radio" name="exchange-item" checked={exchangeItem?.slug === item.slug} onChange={() => pickExchangeItem(item.slug)} /> {item.name}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {exchangeSizes ? (
+                <>
+                  <label className="trk-field"><span>Size you have</span>
+                    <select value={exchangeFromSize} onChange={(e) => setExchangeFromSize(e.target.value)}>
+                      {exchangeSizes.map((s) => <option key={s} value={s}>Size {s}</option>)}
+                    </select>
+                  </label>
+                  <label className="trk-field"><span>New size</span>
+                    <select value={exchangeSize} onChange={(e) => setExchangeSize(e.target.value)}>
+                      {exchangeSizes.map((s) => <option key={s} value={s}>Size {s}</option>)}
+                    </select>
+                  </label>
+                </>
+              ) : (
+                <>
+                  <label className="trk-field"><span>Size you have</span>
+                    <input value={exchangeFromSize} onChange={(e) => setExchangeFromSize(e.target.value)} placeholder="e.g. 7 in" />
+                  </label>
+                  <label className="trk-field"><span>New size</span>
+                    <input value={exchangeSize} onChange={(e) => setExchangeSize(e.target.value)} placeholder="e.g. 8 in" />
+                  </label>
+                </>
+              )}
+              <label className="trk-field"><span>Reason for exchange</span>
+                <select value={exchangeReason} onChange={(e) => setExchangeReason(e.target.value)}>
+                  {EXCHANGE_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+              </label>
+              <label className="trk-field"><span>Pickup address</span>
+                <textarea value={exPickupAddress} onChange={(e) => setExPickupAddress(e.target.value)} rows={3} />
+              </label>
+              <fieldset className="trk-fieldset"><legend>Pickup slot</legend>
+                <div className="trk-reasons">
+                  {slots.map((s) => (
+                    <label key={s.id} className="trk-reason">
+                      <input type="radio" name="exchange-pickup-slot" checked={exPickupSlot === s.id} onChange={() => setExPickupSlot(s.id)} /> {s.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {exchangeErr && <p className="field__err" role="alert">{exchangeErr}</p>}
+              <div className="co-card__foot">
+                <Button onClick={submitExchange}>Submit exchange request</Button>
+                <Button variant="secondary" onClick={() => setShowExchange(false)}>Cancel</Button>
               </div>
             </section>
           )}

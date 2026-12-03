@@ -57,6 +57,17 @@ export function OrdersProvider({ children }) {
     return true
   }, [orders, setOrders])
 
+  // Demo exchange (same design, different size): same guards as a return —
+  // delivered orders inside the 7-day window, with no return or exchange yet.
+  const requestExchange = useCallback((id, payload) => {
+    const target = orders.find((o) => o.id === id)
+    if (!target || deriveStatus(target) !== 'Delivered' || !returnWindow(target).open || target.returnRequest || target.exchangeRequest) return false
+    setOrders((cur) => cur.map((o) => (o.id === id
+      ? { ...o, exchangeRequest: { ...payload, requestedAt: new Date().toISOString() } }
+      : o)))
+    return true
+  }, [orders, setOrders])
+
   // Return the order with its live (day-derived) status, not the stored one.
   const getOrder = useCallback((id) => {
     const found = orders.find((o) => o.id === id)
@@ -78,8 +89,8 @@ export function OrdersProvider({ children }) {
 
   const value = useMemo(() => ({
     orders: orders.map((o) => ({ ...o, status: deriveStatus(o) })),
-    placeOrder, cancelOrder, requestReturn, getOrder, setManualStatus,
-  }), [orders, placeOrder, cancelOrder, requestReturn, getOrder, setManualStatus])
+    placeOrder, cancelOrder, requestReturn, requestExchange, getOrder, setManualStatus,
+  }), [orders, placeOrder, cancelOrder, requestReturn, requestExchange, getOrder, setManualStatus])
 
   return <OrdersContext.Provider value={value}>{children}</OrdersContext.Provider>
 }

@@ -26,6 +26,20 @@ export function readUsers() {
   return loadUsers()
 }
 
+// Profile fields that live on the stored user record and are restored into the
+// session on login/signup — never the obscured password (`pass`).
+const PROFILE_FIELDS = ['name', 'phone', 'photo', 'dob', 'gender', 'anniversary']
+
+function sessionUser(record) {
+  const user = { name: record.name, email: record.email }
+  PROFILE_FIELDS.forEach((f) => { if (f !== 'name' && record[f] != null) user[f] = record[f] })
+  return user
+}
+
+function saveUsers(users) {
+  try { localStorage.setItem(USERS_KEY, JSON.stringify(users)) } catch { /* ignore */ }
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     try {
@@ -46,8 +60,8 @@ export function AuthProvider({ children }) {
     const users = loadUsers()
     if (users.some((u) => u.email === cleanEmail)) return { ok: false, error: 'An account with this email already exists. Try logging in.' }
     const account = { name: name.trim(), email: cleanEmail, pass: demoHash(password) }
-    try { localStorage.setItem(USERS_KEY, JSON.stringify([...users, account])) } catch { /* ignore */ }
-    setUser({ name: account.name, email: account.email })
+    saveUsers([...users, account])
+    setUser(sessionUser(account))
     return { ok: true }
   }, [])
 
@@ -58,7 +72,7 @@ export function AuthProvider({ children }) {
     if (!found || found.pass !== demoHash(password)) {
       return { ok: false, error: 'Email or password did not match. Check the demo account below.' }
     }
-    setUser({ name: found.name, email: found.email })
+    setUser(sessionUser(found))
     return { ok: true }
   }, [])
 
@@ -74,25 +88,27 @@ export function AuthProvider({ children }) {
     return { ok: true }
   }, [])
 
-  const updateName = useCallback((name) => {
-    const clean = name.trim()
-    if (!clean) return
+  // Generic profile update: persists the given profile fields into the stored
+  // user record and the session user. Only known profile fields are applied.
+  const updateProfile = useCallback((patch) => {
+    if (!patch) return
+    const clean = {}
+    PROFILE_FIELDS.forEach((f) => { if (patch[f] !== undefined) clean[f] = patch[f] })
+    if (clean.name !== undefined) {
+      clean.name = String(clean.name).trim()
+      if (!clean.name) delete clean.name
+    }
+    if (!Object.keys(clean).length) return
     setUser((cur) => {
       if (!cur) return cur
-      const users = loadUsers().map((u) => (u.email === cur.email ? { ...u, name: clean } : u))
-      try { localStorage.setItem(USERS_KEY, JSON.stringify(users)) } catch { /* ignore */ }
-      return { ...cur, name: clean }
+      saveUsers(loadUsers().map((u) => (u.email === cur.email ? { ...u, ...clean } : u)))
+      return { ...cur, ...clean }
     })
   }, [])
 
-  const updatePhone = useCallback((phone) => {
-    setUser((cur) => {
-      if (!cur) return cur
-      const users = loadUsers().map((u) => (u.email === cur.email ? { ...u, phone } : u))
-      try { localStorage.setItem(USERS_KEY, JSON.stringify(users)) } catch { /* ignore */ }
-      return { ...cur, phone }
-    })
-  }, [])
+  const updateName = useCallback((name) => updateProfile({ name }), [updateProfile])
+
+  const updatePhone = useCallback((phone) => updateProfile({ phone }), [updateProfile])
 
   const changePassword = useCallback((current, next) => {
     const users = loadUsers()
@@ -104,29 +120,21 @@ export function AuthProvider({ children }) {
     return { ok: true }
   }, [user])
 
-  const updatePhoto = useCallback((dataUrl) => {
-    setUser((cur) => {
-      if (!cur) return cur
-      const users = loadUsers().map((u) => (u.email === cur.email ? { ...u, photo: dataUrl } : u))
-      try { localStorage.setItem(USERS_KEY, JSON.stringify(users)) } catch { /* ignore */ }
-      return { ...cur, photo: dataUrl }
-    })
-  }, [])
+  const updatePhoto = useCallback((dataUrl) => updateProfile({ photo: dataUrl }), [updateProfile])
 
   const removePhoto = useCallback(() => {
     setUser((cur) => {
       if (!cur) return cur
-      const users = loadUsers().map((u) => { const { photo: _, ...rest } = u; return u.email === cur.email ? rest : u })
-      try { localStorage.setItem(USERS_KEY, JSON.stringify(users)) } catch { /* ignore */ }
+      saveUsers(loadUsers().map((u) => { const { photo: _, ...rest } = u; return u.email === cur.email ? rest : u }))
       const { photo: __, ...rest } = cur
       return rest
     })
   }, [])
 
   const value = useMemo(() => ({
-    user, isLoggedIn: Boolean(user), signup, login, logout, updateName, updatePhone, changePassword, updatePhoto, removePhoto, resetPassword,
+    user, isLoggedIn: Boolean(user), signup, login, logout, updateProfile, updateName, updatePhone, changePassword, updatePhoto, removePhoto, resetPassword,
     demoEmail: DEMO_USER.email, demoPassword: DEMO_PASSWORD,
-  }), [user, signup, login, logout, updateName, updatePhoto, removePhoto, resetPassword])
+  }), [user, signup, login, logout, updateProfile, updateName, updatePhone, changePassword, updatePhoto, removePhoto, resetPassword])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -1,14 +1,17 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  Bell, Camera, Gift, Heart, Lock, LogOut, MapPin,
-  Package, Pencil, Plus, ShoppingBag, Star, Trash2, User, Wallet, X
+  Bell, Camera, Gift, Heart, LifeBuoy, Lock, LogOut, MapPin,
+  Package, Pencil, Plus, Repeat, ShoppingBag, Star, Trash2, User, Wallet, X
 } from 'lucide-react'
 import AddressForm, { emptyAddress } from '../components/AddressForm/AddressForm'
 import { useAuth } from '../context/AuthContext'
 import { useAddresses, addressLabel } from '../hooks/useAddresses'
 import { useOrders } from '../context/OrdersContext'
 import { useWishlist } from '../context/WishlistContext'
+import { inr } from '../utils/format'
+import { formatDate } from '../utils/validation'
+import { exchangeTimeline, returnTimeline } from '../utils/orderStatus'
 import './AccountPage.css'
 
 /* ── Dummy data ── */
@@ -25,6 +28,7 @@ const DUMMY_REFERRAL = 'AURAVE-ARVIND'
 const TABS = [
   { id: 'profile',       label: 'Profile',       icon: User },
   { id: 'orders',        label: 'Orders',         icon: Package },
+  { id: 'returns',       label: 'Returns & Exchange', icon: Repeat },
   { id: 'addresses',     label: 'Addresses',      icon: MapPin },
   { id: 'wishlist',      label: 'Wishlist',        icon: Heart },
   { id: 'reviews',       label: 'My Reviews',     icon: Star },
@@ -44,7 +48,7 @@ function Stars({ n }) {
 }
 
 export default function AccountPage() {
-  const { user, isLoggedIn, logout, updateName, updatePhone, changePassword, updatePhoto, removePhoto } = useAuth()
+  const { user, isLoggedIn, logout, updateProfile, changePassword, updatePhoto, removePhoto } = useAuth()
   const { addresses, saveAddress, removeAddress, setDefault } = useAddresses()
   const { orders } = useOrders()
   const { count: wishCount } = useWishlist()
@@ -57,6 +61,9 @@ export default function AccountPage() {
   /* profile */
   const [name, setName]         = useState(user?.name || '')
   const [phone, setPhone]       = useState(user?.phone || '')
+  const [dob, setDob]           = useState(user?.dob || '')
+  const [gender, setGender]     = useState(user?.gender || '')
+  const [anniversary, setAnniversary] = useState(user?.anniversary || '')
   const [nameSaved, setNameSaved] = useState(false)
 
   /* password */
@@ -73,6 +80,7 @@ export default function AccountPage() {
   if (!isLoggedIn) { navigate('/login', { replace: true }); return null }
 
   const myOrders = orders.filter(o => o.userEmail === user.email || o.email === user.email)
+  const myReturns = myOrders.filter(o => o.returnRequest || o.exchangeRequest)
   const initials = user.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()
 
   const handleLogout   = () => { logout(); navigate('/') }
@@ -88,8 +96,7 @@ export default function AccountPage() {
 
   const saveName = (e) => {
     e.preventDefault()
-    updateName(name)
-    updatePhone(phone)
+    updateProfile({ name, phone, dob, gender, anniversary })
     setNameSaved(true)
     setTimeout(() => setNameSaved(false), 2500)
   }
@@ -186,6 +193,9 @@ export default function AccountPage() {
                 )
               })}
             </nav>
+            <Link to="/help" className="ap__nav-help">
+              <LifeBuoy size={15} /> Help Centre
+            </Link>
             <button className="ap__nav-logout" onClick={handleLogout}>
               <LogOut size={15} /> Sign out
             </button>
@@ -196,6 +206,7 @@ export default function AccountPage() {
 
             {/* ══ Profile ══ */}
             {tab === 'profile' && (
+              <>
               <div className="ap__card">
                 <div className="ap__card-head">
                   <h2>Profile</h2>
@@ -219,12 +230,84 @@ export default function AccountPage() {
                     <input id="ap-email" value={user.email} disabled />
                     <span className="ap__hint">Email cannot be changed in this demo.</span>
                   </div>
+                  <div className="ap__form-row">
+                    <div className="ap__field">
+                      <label htmlFor="ap-dob">Date of birth</label>
+                      <input id="ap-dob" type="date" value={dob}
+                        onChange={e => setDob(e.target.value)} />
+                    </div>
+                    <div className="ap__field">
+                      <label htmlFor="ap-gender">Gender</label>
+                      <select id="ap-gender" value={gender}
+                        onChange={e => setGender(e.target.value)}>
+                        <option value="">Select</option>
+                        <option value="Female">Female</option>
+                        <option value="Male">Male</option>
+                        <option value="Other">Other</option>
+                        <option value="Prefer not to say">Prefer not to say</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="ap__field">
+                    <label htmlFor="ap-anniversary">Anniversary</label>
+                    <input id="ap-anniversary" type="date" value={anniversary}
+                      onChange={e => setAnniversary(e.target.value)} />
+                    <span className="ap__hint">Your date of birth and anniversary help us send timely gift reminders and member-only offers.</span>
+                  </div>
                   <button type="submit"
                     className={`ap__btn ap__btn--primary${nameSaved ? ' is-saved' : ''}`}>
                     {nameSaved ? '✓ Saved!' : 'Save changes'}
                   </button>
                 </form>
               </div>
+
+              {/* Recent orders */}
+              <div className="ap__card ap__card--spaced">
+                <div className="ap__card-head ap__card-head--row">
+                  <div>
+                    <h2>Recent Orders</h2>
+                    <p>Your latest purchases</p>
+                  </div>
+                  {myOrders.length > 0 && (
+                    <button type="button" className="ap__order-link" onClick={() => setTab('orders')}>
+                      View all orders
+                    </button>
+                  )}
+                </div>
+                {myOrders.length === 0 ? (
+                  <p className="ap__note">No orders yet. Your recent orders will appear here once you place one.</p>
+                ) : (
+                  <ul className="ap__orders">
+                    {myOrders.slice(0, 2).map(o => (
+                      <li key={o.id} className="ap__order">
+                        {o.items?.[0]?.image && (
+                          <img className="ap__order-thumb" src={o.items[0].image} alt="" />
+                        )}
+                        <div className="ap__order-meta">
+                          <span className="ap__order-id">{o.items?.[0]?.name}{o.items?.length > 1 ? ` + ${o.items.length - 1} more` : ''}</span>
+                          <span className="ap__order-sub">Order {o.id} · Placed {formatDate(o.placedAt)}</span>
+                          <span className={`ap__order-status ap__order-status--${String(o.status).toLowerCase()}`}>{o.status}</span>
+                        </div>
+                        <div className="ap__order-detail">
+                          <span>{inr(o.total)}</span>
+                        </div>
+                        <Link to={`/account/orders/${o.id}`} className="ap__order-link">View →</Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {/* Help Centre band */}
+              <div className="ap__help-band">
+                <LifeBuoy size={26} />
+                <div className="ap__help-text">
+                  <strong>Help Centre</strong>
+                  <p>FAQs on tracking, returns, exchange, cancellation &amp; payments · hello@aurave.in · +91 98765 43210 · We reply within one business day.</p>
+                </div>
+                <Link to="/help" className="ap__btn ap__btn--primary">Visit Help Centre</Link>
+              </div>
+              </>
             )}
 
             {/* ══ Orders ══ */}
@@ -257,6 +340,67 @@ export default function AccountPage() {
                     ))}
                   </ul>
                 )}
+              </div>
+            )}
+
+            {/* ══ Returns & Exchange ══ */}
+            {tab === 'returns' && (
+              <div className="ap__card">
+                <div className="ap__card-head">
+                  <h2>Returns &amp; Exchange</h2>
+                  <p>7-day returns and size exchanges, with free doorstep pickup</p>
+                </div>
+                <div className="ap__policy">
+                  <div>
+                    <strong>Returns</strong>
+                    <p>Return within 7 days of delivery. Pickup is free from your doorstep — you choose the pickup slot. Refunds go back to the original payment method within 3–5 business days after pickup. Items must be unworn, in their original packaging, with the AURAVÉ box and certificate.</p>
+                  </div>
+                  <div>
+                    <strong>Exchange</strong>
+                    <p>Exchange is for size only: the same design in a different size, within 7 days of delivery, with free pickup and delivery. If the size you want is out of stock, you will receive a full refund instead.</p>
+                  </div>
+                  <div>
+                    <strong>Damaged or wrong item</strong>
+                    <p>If your piece arrives damaged or is not what you ordered, you can choose a free replacement or a full refund.</p>
+                  </div>
+                </div>
+                {myReturns.length === 0 ? (
+                  <div className="ap__empty">
+                    <Repeat size={40} />
+                    <p>No returns or exchanges yet</p>
+                    <button type="button" className="ap__btn ap__btn--primary" onClick={() => setTab('orders')}>
+                      Go to My Orders
+                    </button>
+                  </div>
+                ) : (
+                  <ul className="ap__orders">
+                    {myReturns.map(o => (
+                      <li key={o.id} className="ap__order ap__order--stack">
+                        <div className="ap__order-meta">
+                          <span className="ap__order-id">Order {o.id}</span>
+                          {o.returnRequest && (
+                            <span className="ap__order-sub">
+                              Return · Requested {formatDate(o.returnRequest.requestedAt)} · {o.returnRequest.items?.map(i => `${i.name} × ${i.qty}`).join(', ')} · Pickup: {o.returnRequest.pickupSlot}
+                            </span>
+                          )}
+                          {o.exchangeRequest && (
+                            <span className="ap__order-sub">
+                              Exchange · Requested {formatDate(o.exchangeRequest.requestedAt)} · {o.exchangeRequest.item?.name} · Size {o.exchangeRequest.fromSize || '—'} → {o.exchangeRequest.newSize} · Pickup: {o.exchangeRequest.pickupSlot}
+                            </span>
+                          )}
+                        </div>
+                        {o.returnRequest && (
+                          <span className="ap__order-status ap__order-status--shipped">{returnTimeline(o.returnRequest).currentLabel}</span>
+                        )}
+                        {o.exchangeRequest && (
+                          <span className="ap__order-status ap__order-status--shipped">{exchangeTimeline(o.exchangeRequest).currentLabel}</span>
+                        )}
+                        <Link to={`/account/orders/${o.id}`} className="ap__order-link">View →</Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="ap__note">To start a return or exchange, open the order and choose Return / Exchange.</p>
               </div>
             )}
 
