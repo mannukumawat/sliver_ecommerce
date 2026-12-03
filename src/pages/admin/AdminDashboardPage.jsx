@@ -5,7 +5,7 @@ import { useOrders } from '../../context/OrdersContext'
 import { allProducts } from '../../data/products'
 import { inr } from '../../utils/format'
 import { formatDate } from '../../utils/validation'
-import { StatusPill } from '../OrdersListPage'
+import { StatusPill } from '../orders/OrdersListPage'
 import {
   SAMPLE_AVG, SAMPLE_DAILY_ORDERS, SAMPLE_ORDERS, SAMPLE_RECENT_ORDERS,
   SAMPLE_REVENUE, SAMPLE_TOP_PRODUCTS, SAMPLE_VISITORS,

@@ -11,8 +11,8 @@ import {
   COURIER_NAME, orderTimeline as buildTimeline, refundStatus, returnBadge,
   returnTimeline, trackingIdFor,
 } from '../../utils/orderStatus'
-import { StatusPill } from '../OrdersListPage'
-import NotFoundPage from '../NotFoundPage'
+import { StatusPill } from '../orders/OrdersListPage'
+import NotFoundPage from '../not-found/NotFoundPage'
 import { customerNameFromOrder } from './adminUtils'
 
 const MANUAL_STATUSES = ['Placed', 'Packed', 'Shipped', 'Delivered', 'Cancelled']
