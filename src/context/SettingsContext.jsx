@@ -11,22 +11,7 @@ export const DEFAULT_SETTINGS = {
   shippingFlat: 99,
   contactEmail: 'hello@aurave.in',
   contactPhone: '+91 98765 43210',
-  currency: 'INR',
-  locale: 'en',
 }
-
-// Options for the header LocaleSwitcher (currency + language).
-export const CURRENCIES = [
-  { code: 'INR', symbol: '₹', label: 'Indian Rupee (INR)' },
-  { code: 'USD', symbol: '$', label: 'US Dollar (USD)' },
-  { code: 'EUR', symbol: '€', label: 'Euro (EUR)' },
-  { code: 'GBP', symbol: '£', label: 'British Pound (GBP)' },
-]
-
-export const LOCALES = [
-  { code: 'en', short: 'EN', label: 'English' },
-  { code: 'hi', short: 'HI', label: 'Hindi' },
-]
 
 const SettingsContext = createContext(null)
 
