@@ -1,0 +1,47 @@
+{
+  "skills": {
+    "frontend-design": {
+      "commit": "6e83444ffacecd38b93d1be8381967de84a427f6",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "storefront-best-practices": {
+      "commit": "91734f2d0f9e6add65161885e15aefacb2252f0a",
+      "computedHash": "f9e6c65af80cca9208e078bac26b113c546ca8606e51711245302eee56bb7335",
+      "skillPath": "plugins/ecommerce-storefront/skills/storefront-best-practices/SKILL.md",
+      "source": "medusajs/medusa-agent-skills",
+      "sourceType": "github"
+    },
+    "threejs-assets": {
+      "commit": "84f9bcb4bea1f7a28d57fe7f0af78f7f9c3dc467",
+      "computedHash": "e9eff1ef877573695c2d6554a1f8dd693720382fb49f61524c31c38d6ade7e9d",
+      "skillPath": "skills/threejs-assets/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-performance": {
+      "commit": "84f9bcb4bea1f7a28d57fe7f0af78f7f9c3dc467",
+      "computedHash": "063ea29b3ada42b145a2934562a028900cf97dcc08b1b98767561c85de0d6259",
+      "skillPath": "skills/threejs-performance/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-product-viewer": {
+      "commit": "84f9bcb4bea1f7a28d57fe7f0af78f7f9c3dc467",
+      "computedHash": "ab43ff0cd69803b251f5a95c129a1bcbe586d68283979791f34f1528e48e83c4",
+      "skillPath": "skills/threejs-product-viewer/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-r3f": {
+      "commit": "84f9bcb4bea1f7a28d57fe7f0af78f7f9c3dc467",
+      "computedHash": "4eca6f00838a79b0ae6a836d189506bfc1ccef733d71cfd34dafea340fc81a95",
+      "skillPath": "skills/threejs-r3f/SKILL.md",
+      "source": "cesartevisual/threejs-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
